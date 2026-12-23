@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Интерактивная консоль подготовки к ДЭ-2027: команды ALT Linux, прогресс, топология и аудит стенда.">
+  <meta name="theme-color" content="#111b1d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23d5f277'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='25' fill='%231a2508'%3E%D0%94%D0%AD%3C/text%3E%3C/svg%3E">
+  <title>ДЭ-2027 · Консоль подготовки</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">К содержимому</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Основная навигация">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">ДЭ</span>
+        <span><strong>КОНСОЛЬ</strong><small>09.02.06 / 2027</small></span>
+        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Закрыть меню">×</button>
+      </div>
+
+      <section class="progress-card" aria-labelledby="progress-title">
+        <div class="progress-card-head">
+          <span id="progress-title">Общий прогресс</span>
+          <strong id="progress-percent">0%</strong>
+        </div>
+        <div class="progress-track" role="progressbar" aria-label="Выполнено заданий" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
+          <span id="progress-bar"></span>
+        </div>
+        <div class="progress-meta"><span id="progress-count">0 из 20 заданий</span><button id="progress-reset" class="text-btn" type="button">Сбросить</button></div>
+      </section>
+
+      <nav class="side-nav">
+        <p class="nav-label">Рабочее пространство</p>
+        <button class="nav-item active" type="button" data-view="dashboard"><span class="nav-glyph" aria-hidden="true">01</span><span>Обзор</span></button>
+        <button class="nav-item" type="button" data-view="m2"><span class="nav-glyph" aria-hidden="true">02</span><span>Модуль 2</span><span class="nav-count" id="nav-m2-count">0/10</span></button>
+        <button class="nav-item" type="button" data-view="m3"><span class="nav-glyph" aria-hidden="true">03</span><span>Модуль 3</span><span class="nav-count" id="nav-m3-count">0/10</span></button>
+        <p class="nav-label">Стенд</p>
+        <button class="nav-item" type="button" data-view="topology"><span class="nav-glyph" aria-hidden="true">04</span><span>Топология и адреса</span></button>
+        <button class="nav-item" type="button" data-view="audit"><span class="nav-glyph" aria-hidden="true">05</span><span>Аудит снимка</span><span class="status-dot warn" title="Есть замечания"></span></button>
+        <p class="nav-label">Справка</p>
+        <button class="nav-item" type="button" data-view="info"><span class="nav-glyph" aria-hidden="true">06</span><span>Памятка</span></button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span class="offline-indicator"><i></i> Работает офлайн</span>
+        <button class="shortcut-hint" id="btn-help-side" type="button"><kbd>/</kbd> поиск <kbd>?</kbd> помощь</button>
+      </div>
+    </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Закрыть меню" tabindex="-1"></button>
+
+    <div class="workspace">
+      <header class="commandbar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Открыть меню" aria-controls="sidebar" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <label class="sr-only" for="search">Поиск по командам и заданиям</label>
+          <input id="search" type="search" placeholder="Команда, служба или задание…" autocomplete="off">
+          <kbd>/</kbd>
+        </div>
+        <div class="command-actions">
+          <button id="btn-vars" class="btn btn-ghost" type="button"><span class="btn-icon" aria-hidden="true">±</span><span>Мой вариант</span></button>
+          <button id="btn-script" class="btn btn-primary" type="button"><span class="btn-icon" aria-hidden="true">&gt;_</span><span>Скрипт на узел</span></button>
+          <button id="btn-print" class="icon-btn print-btn" type="button" aria-label="Печать или сохранение в PDF" title="Печать / PDF">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"></path></svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" tabindex="-1">
+        <section id="view-dashboard" class="view" aria-labelledby="dashboard-title"><div id="dashboard-content"></div></section>
+
+        <section id="view-m2" class="view hidden" aria-labelledby="m2-title">
+          <div class="page-heading">
+            <div><span class="eyebrow">Задание 2 · 10 пунктов</span><h1 id="m2-title">Администрирование</h1><p>Samba DC, RAID, NFS, chrony, Ansible, контейнеры и веб-службы.</p></div>
+            <span class="module-stamp">М02</span>
+          </div>
+          <div class="module-toolbar">
+            <div class="filter-group" role="group" aria-label="Фильтр заданий модуля 2">
+              <button class="filter-btn active" type="button" data-filter="all">Все</button><button class="filter-btn" type="button" data-filter="open">В работе</button><button class="filter-btn" type="button" data-filter="done">Готово</button>
+            </div>
+            <label class="node-filter">Узел<select id="node-filter-m2"><option value="all">Все узлы</option></select></label>
+            <div class="toolbar-actions"><button class="text-btn" type="button" data-expand="all">Раскрыть все</button><button class="text-btn" type="button" data-expand="none">Свернуть все</button></div>
+          </div>
+          <div class="module-layout"><nav class="task-index" id="task-index-m2" aria-label="Задания модуля 2"></nav><div><div id="tasks-m2" class="tasks-list"></div><div id="empty-m2" class="empty-state hidden">По этому фильтру заданий нет.</div></div></div>
+        </section>
+
+        <section id="view-m3" class="view hidden" aria-labelledby="m3-title">
+          <div class="page-heading">
+            <div><span class="eyebrow">Задание 3 · 10 пунктов</span><h1 id="m3-title">Эксплуатация</h1><p>Импорт, nginx, ГОСТ TLS, мониторинг, CUPS, fail2ban и резервное копирование.</p></div>
+            <span class="module-stamp">М03</span>
+          </div>
+          <div class="module-toolbar">
+            <div class="filter-group" role="group" aria-label="Фильтр заданий модуля 3">
+              <button class="filter-btn active" type="button" data-filter="all">Все</button><button class="filter-btn" type="button" data-filter="open">В работе</button><button class="filter-btn" type="button" data-filter="done">Готово</button>
+            </div>
+            <label class="node-filter">Узел<select id="node-filter-m3"><option value="all">Все узлы</option></select></label>
+            <div class="toolbar-actions"><button class="text-btn" type="button" data-expand="all">Раскрыть все</button><button class="text-btn" type="button" data-expand="none">Свернуть все</button></div>
+          </div>
+          <div class="module-layout"><nav class="task-index" id="task-index-m3" aria-label="Задания модуля 3"></nav><div><div id="tasks-m3" class="tasks-list"></div><div id="empty-m3" class="empty-state hidden">По этому фильтру заданий нет.</div></div></div>
+        </section>
+
+        <section id="view-search" class="view hidden" aria-labelledby="search-title">
+          <div class="page-heading compact"><div><span class="eyebrow">Поиск по обоим модулям</span><h1 id="search-title">Результаты</h1><p id="search-summary"></p></div></div>
+          <div id="search-results" class="tasks-list wide"></div>
+          <div id="no-results" class="empty-state hidden"><strong>Ничего не найдено</strong><span>Попробуй «nginx», «RAID», «192.168» или номер задания.</span></div>
+        </section>
+
+        <section id="view-topology" class="view hidden" aria-labelledby="topology-title"><div id="topology-content"></div></section>
+        <section id="view-audit" class="view hidden" aria-labelledby="audit-title"><div id="audit-content"></div></section>
+        <section id="view-info" class="view hidden" aria-labelledby="info-title"><div id="info-content"></div></section>
+      </main>
+
+      <footer class="workspace-footer"><span>ДЭ-2027 · КИМ 09.02.06-1-2027 · ALT Linux</span><span>Данные варианта и прогресс хранятся только в этом браузере.</span></footer>
+    </div>
+  </div>
+
+  <dialog id="vars-dialog" class="dialog dialog-wide" aria-labelledby="vars-title">
+    <form method="dialog" class="dialog-head"><div><span class="eyebrow">Персонализация команд</span><h2 id="vars-title">Мой вариант</h2></div><button class="icon-btn" value="close" aria-label="Закрыть">×</button></form>
+    <div class="dialog-body">
+      <p class="dialog-intro">Изменения сразу подставляются в команды и сохраняются локально. Формат адреса: <code>IP/маска</code>.</p>
+      <label class="field-search" for="vars-search">Найти параметр<input id="vars-search" type="search" placeholder="Например, GRE или VLAN"></label>
+      <div id="vars-grid" class="vars-groups"></div>
+      <p id="vars-empty" class="empty-state hidden">Параметр не найден.</p>
+    </div>
+    <div class="dialog-foot"><span id="vars-saved" class="save-state" aria-live="polite">Сохраняется автоматически</span><button id="vars-reset" class="btn btn-ghost" type="button">Вернуть значения по умолчанию</button></div>
+  </dialog>
+
+  <dialog id="script-dialog" class="dialog dialog-script" aria-labelledby="script-title">
+    <form method="dialog" class="dialog-head"><div><span class="eyebrow">Генератор · модули 2–3</span><h2 id="script-title">Скрипт на одну машину</h2></div><button class="icon-btn" value="close" aria-label="Закрыть">×</button></form>
+    <div class="dialog-body">
+      <div class="script-controls"><label for="script-node">Целевой узел<select id="script-node"></select></label><button id="script-copy" class="btn btn-primary" type="button">Копировать</button><button id="script-download" class="btn btn-ghost" type="button">Скачать .sh</button></div>
+      <div class="warning-strip"><strong>Перед запуском — снапшот.</strong> Опасные, интерактивные блоки и команды с placeholders закомментированы. Скрипт требует ручной проверки.</div>
+      <pre id="script-out" class="code script-out" tabindex="0"></pre>
+    </div>
+  </dialog>
+
+  <dialog id="help-dialog" class="dialog" aria-labelledby="help-title">
+    <form method="dialog" class="dialog-head"><div><span class="eyebrow">Быстрая работа</span><h2 id="help-title">Горячие клавиши</h2></div><button class="icon-btn" value="close" aria-label="Закрыть">×</button></form>
+    <div class="dialog-body shortcut-list"><div><kbd>/</kbd><span>Перейти к поиску</span></div><div><kbd>Ctrl</kbd><b>+</b><kbd>K</kbd><span>Перейти к поиску</span></div><div><kbd>Esc</kbd><span>Закрыть окно или меню</span></div><div><kbd>?</kbd><span>Открыть эту справку</span></div><p>Enter на заголовке задания раскрывает его. Все основные действия доступны с клавиатуры.</p></div>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">Скопировано</div>
+
+  <script src="tasks-m2.js"></script>
+  <script src="tasks-m3.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
