@@ -41,7 +41,7 @@ window.TASKS_M3 = [
    "ISP",
    "BR-SRV"
   ],
-  "desc": "Проксирование web.{{DOMAIN}} → HQ-SRV:8080 и docker.{{DOMAIN}} → BR-SRV:8080, регистрация A-записей в AD DNS.",
+  "desc": "Проксирование web.{{DOMAIN}} -> HQ-SRV:8080 и docker.{{DOMAIN}} -> BR-SRV:8080, регистрация A-записей в AD DNS.",
   "blocks": [
    {
     "title": "Настройка виртуальных хостов Nginx на ISP",
@@ -262,6 +262,35 @@ window.TASKS_M3 = [
     "node": "HQ-SRV",
     "note": "Порт 9877 слушается и .tibx создан",
     "code": "ss -tlnp | grep 9877 && ls -lh /backup/"
+   }
+  ]
+ },
+ {
+  "id": "m3t10",
+  "num": "3.10",
+  "title": "Защита GRE-туннеля IPsec (HQ-RTR <-> BR-RTR, ALT Linux strongSwan)",
+  "nodes": [
+   "HQ-RTR",
+   "BR-RTR"
+  ],
+  "desc": "Настройка шифрования GRE-туннеля ({{GRE_HQ.ip}} <-> {{GRE_BR.ip}}) в транспортном режиме через strongSwan (IKEv2 / PSK).",
+  "blocks": [
+   {
+    "title": "Настройка strongSwan на HQ-RTR ({{HQ_RTR_WAN.ip}} <-> {{BR_RTR_WAN.ip}})",
+    "node": "HQ-RTR",
+    "code": "cat > /etc/strongswan/ipsec.conf <<'EOF'\nconfig setup\n    charondebug=\"ike 1, knl 1, cfg 0\"\n\nconn gre-ipsec\n    auto=start\n    type=transport\n    authby=secret\n    left={{HQ_RTR_WAN.ip}}\n    leftprotoport=47\n    right={{BR_RTR_WAN.ip}}\n    rightprotoport=47\n    ike=aes256-sha256-modp2048!\n    esp=aes256-sha256!\nEOF\necho '{{HQ_RTR_WAN.ip}} {{BR_RTR_WAN.ip}} : PSK \"{{PASS}}\"' > /etc/strongswan/ipsec.secrets\nchmod 600 /etc/strongswan/ipsec.secrets\nsystemctl enable --now strongswan && systemctl restart strongswan"
+   },
+   {
+    "title": "Зеркальная настройка strongSwan на BR-RTR ({{BR_RTR_WAN.ip}} <-> {{HQ_RTR_WAN.ip}})",
+    "node": "BR-RTR",
+    "code": "cat > /etc/strongswan/ipsec.conf <<'EOF'\nconfig setup\n    charondebug=\"ike 1, knl 1, cfg 0\"\n\nconn gre-ipsec\n    auto=start\n    type=transport\n    authby=secret\n    left={{BR_RTR_WAN.ip}}\n    leftprotoport=47\n    right={{HQ_RTR_WAN.ip}}\n    rightprotoport=47\n    ike=aes256-sha256-modp2048!\n    esp=aes256-sha256!\nEOF\necho '{{BR_RTR_WAN.ip}} {{HQ_RTR_WAN.ip}} : PSK \"{{PASS}}\"' > /etc/strongswan/ipsec.secrets\nchmod 600 /etc/strongswan/ipsec.secrets\nsystemctl enable --now strongswan && systemctl restart strongswan"
+   }
+  ],
+  "checks": [
+   {
+    "node": "HQ-RTR",
+    "note": "Туннель gre-ipsec в статусе ESTABLISHED и ping через GRE работает",
+    "code": "ipsec statusall && ping -c 3 {{GRE_BR.ip}}"
    }
   ]
  },

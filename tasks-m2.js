@@ -12,12 +12,17 @@ window.TASKS_M2 = [
    "BR-SRV",
    "HQ-CLI"
   ],
-  "desc": "Все пакеты уже установлены в образах КИМ. Проверь состояние домена на BR-SRV: если samba-tool domain info отвечает — пропускай шаг 2.1.Б и сразу создавай пользователей.",
+  "desc": "Все пакеты уже установлены в образах КИМ. Проверь состояние домена на BR-SRV ({{BR_SRV.ip}}): если samba-tool domain info отвечает — пропускай шаг 2.1.Б и сразу создавай пользователей.",
   "blocks": [
    {
     "title": "Проверка домена, сети и дисков на BR-SRV",
     "node": "BR-SRV",
     "code": "samba-tool domain info 127.0.0.1 && samba-tool user list || echo 'DC НЕ ПОДНЯТ -> СМ. 2.1.Б'\nip -c -br a && ip route"
+   },
+   {
+    "title": "Проверка маршрутизации на BR-FW (между BR-RTR и BR-SRV)",
+    "node": "BR-FW",
+    "code": "sysctl net.ipv4.ip_forward\nip -c -br a && ip route"
    },
    {
     "title": "Проверка дисков, SSH и веб-стека на HQ-SRV",
@@ -40,7 +45,7 @@ window.TASKS_M2 = [
    "BR-SRV",
    "HQ-CLI"
   ],
-  "desc": "Максимально автоматизировано: развёртывание DC (если отсутствует), политика паролей, создание hquser1..5 + группы hq, постоянный DNS в etcnet, нативный ввод HQ-CLI через system-auth и настройка sudo для hq.",
+  "desc": "Максимально автоматизировано: развёртывание DC (если отсутствует), политика паролей, создание hquser1..5 + группы hq, постоянный DNS в etcnet ({{BR_SRV.ip}}), нативный ввод HQ-CLI через system-auth и настройка sudo для hq.",
   "blocks": [
    {
     "title": "Вариант А (если DC УЖЕ есть): политика паролей, пользователи и группа hq",
@@ -149,7 +154,7 @@ window.TASKS_M2 = [
     "code": "printf 'pool {{NTP_POOL}} iburst\\nlocal stratum 5\\nallow all\\n' > /etc/chrony.conf\nsystemctl enable --now chronyd && systemctl restart chronyd\niptables -C INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\niptables -C INPUT -p udp --dport 123 -j ACCEPT 2>/dev/null || iptables -A INPUT -p udp --dport 123 -j ACCEPT\niptables-save > /etc/sysconfig/iptables\nsystemctl enable --now iptables"
    },
    {
-    "title": "Клиент на HQ-SRV (идентично для HQ-CLI)",
+    "title": "Клиент на HQ-SRV",
     "node": "HQ-SRV",
     "code": "sed -i 's/^pool /#pool /g; s/^server /#server /g' /etc/chrony.conf\necho 'server {{ISP_HQ.ip}} iburst' >> /etc/chrony.conf\nsystemctl enable --now chronyd && systemctl restart chronyd"
    },
@@ -213,7 +218,7 @@ window.TASKS_M2 = [
  {
   "id": "m2t6",
   "num": "2.6",
-  "title": "Docker-приложение testapp + MariaDB на BR-SRV",
+  "title": "Docker-приложение testapp + MariaDB на BR-SRV ({{BR_SRV.ip}})",
   "nodes": [
    "BR-SRV"
   ],
@@ -233,7 +238,7 @@ window.TASKS_M2 = [
    },
    {
     "node": "HQ-CLI",
-    "note": "Проверка по сети",
+    "note": "Проверка по сети на BR-SRV",
     "code": "curl -sI http://{{BR_SRV.ip}}:8080 | head -3"
    }
   ]
@@ -264,12 +269,13 @@ window.TASKS_M2 = [
  {
   "id": "m2t8",
   "num": "2.8",
-  "title": "Проброс портов DNAT (8080 и {{SSH_PORT}}) на HQ-RTR и BR-RTR",
+  "title": "Проброс портов DNAT (8080 и {{SSH_PORT}}) на HQ-RTR, BR-RTR и BR-FW",
   "nodes": [
    "HQ-RTR",
-   "BR-RTR"
+   "BR-RTR",
+   "BR-FW"
   ],
-  "desc": "Настройка DNAT + FORWARD (включая ESTABLISHED,RELATED) и сохранение в /etc/sysconfig/iptables.",
+  "desc": "Настройка DNAT + FORWARD (включая ESTABLISHED,RELATED) на HQ-RTR -> {{HQ_SRV.ip}}, BR-RTR -> {{BR_SRV.ip}} и разрешение транзита на BR-FW.",
   "blocks": [
    {
     "title": "Проброс портов на HQ-RTR",
@@ -277,9 +283,14 @@ window.TASKS_M2 = [
     "code": "iptables -t nat -C PREROUTING -i {{IF_HQRTR_WAN}} -p tcp --dport 8080 -j DNAT --to-destination {{HQ_SRV.ip}}:80 2>/dev/null || iptables -t nat -A PREROUTING -i {{IF_HQRTR_WAN}} -p tcp --dport 8080 -j DNAT --to-destination {{HQ_SRV.ip}}:80\niptables -C FORWARD -d {{HQ_SRV.ip}} -p tcp --dport 80 -j ACCEPT 2>/dev/null || iptables -A FORWARD -d {{HQ_SRV.ip}} -p tcp --dport 80 -j ACCEPT\niptables -t nat -C PREROUTING -i {{IF_HQRTR_WAN}} -p tcp --dport {{SSH_PORT}} -j DNAT --to-destination {{HQ_SRV.ip}}:{{SSH_PORT}} 2>/dev/null || iptables -t nat -A PREROUTING -i {{IF_HQRTR_WAN}} -p tcp --dport {{SSH_PORT}} -j DNAT --to-destination {{HQ_SRV.ip}}:{{SSH_PORT}}\niptables -C FORWARD -d {{HQ_SRV.ip}} -p tcp --dport {{SSH_PORT}} -j ACCEPT 2>/dev/null || iptables -A FORWARD -d {{HQ_SRV.ip}} -p tcp --dport {{SSH_PORT}} -j ACCEPT\niptables -C FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\niptables-save > /etc/sysconfig/iptables && systemctl enable --now iptables"
    },
    {
-    "title": "Проброс портов на BR-RTR",
+    "title": "Проброс портов на BR-RTR (на {{BR_SRV.ip}})",
     "node": "BR-RTR",
     "code": "iptables -t nat -C PREROUTING -i {{IF_BRRTR_WAN}} -p tcp --dport 8080 -j DNAT --to-destination {{BR_SRV.ip}}:8080 2>/dev/null || iptables -t nat -A PREROUTING -i {{IF_BRRTR_WAN}} -p tcp --dport 8080 -j DNAT --to-destination {{BR_SRV.ip}}:8080\niptables -C FORWARD -d {{BR_SRV.ip}} -p tcp --dport 8080 -j ACCEPT 2>/dev/null || iptables -A FORWARD -d {{BR_SRV.ip}} -p tcp --dport 8080 -j ACCEPT\niptables -t nat -C PREROUTING -i {{IF_BRRTR_WAN}} -p tcp --dport {{SSH_PORT}} -j DNAT --to-destination {{BR_SRV.ip}}:{{SSH_PORT}} 2>/dev/null || iptables -t nat -A PREROUTING -i {{IF_BRRTR_WAN}} -p tcp --dport {{SSH_PORT}} -j DNAT --to-destination {{BR_SRV.ip}}:{{SSH_PORT}}\niptables -C FORWARD -d {{BR_SRV.ip}} -p tcp --dport {{SSH_PORT}} -j ACCEPT 2>/dev/null || iptables -A FORWARD -d {{BR_SRV.ip}} -p tcp --dport {{SSH_PORT}} -j ACCEPT\niptables -C FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\niptables-save > /etc/sysconfig/iptables && systemctl enable --now iptables"
+   },
+   {
+    "title": "Разрешение транзита через BR-FW к {{BR_SRV.ip}}",
+    "node": "BR-FW",
+    "code": "iptables -C FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\niptables -C FORWARD -d {{BR_SRV.ip}} -p tcp -m multiport --dports 8080,{{SSH_PORT}},53,88,389,445 -j ACCEPT 2>/dev/null || iptables -A FORWARD -d {{BR_SRV.ip}} -p tcp -m multiport --dports 8080,{{SSH_PORT}},53,88,389,445 -j ACCEPT\niptables -C FORWARD -d {{BR_SRV.ip}} -p udp -m multiport --dports 53,88,123,389 -j ACCEPT 2>/dev/null || iptables -A FORWARD -d {{BR_SRV.ip}} -p udp -m multiport --dports 53,88,123,389 -j ACCEPT\niptables-save > /etc/sysconfig/iptables && systemctl enable --now iptables"
    }
   ],
   "checks": [
